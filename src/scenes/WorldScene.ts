@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { PLAYER_LOOK } from '../art/character';
+import type { AudioDirector } from '../audio/AudioDirector';
+import type { EffectId, Surface } from '../audio/synth';
 import { DEFAULT_KEYBINDINGS } from '../config/keybindings';
 import { PLAYER } from '../config/player';
 import { TIME } from '../config/time';
@@ -11,13 +13,18 @@ import { pickInteraction } from '../core/interaction';
 import { inputToGround, project } from '../core/iso';
 import { PlayerBody } from '../core/player';
 import { Spring } from '../core/spring';
-import { buildColliders, mapBounds } from '../core/world';
+import { buildColliders, mapBounds, surfaceAt } from '../core/world';
 import type { InteractionDef } from '../data/types';
 import { ActorStage } from '../render/ActorStage';
 import { ActorView } from '../render/ActorView';
 import { Lighting } from '../render/lighting';
 import { RoomView, type RoomAssets } from '../render/RoomView';
+import { useSettings } from '../state/settings';
 import { useGame } from '../state/store';
+
+export interface WorldData { room: RoomAssets; audio: AudioDirector | null }
+
+const STEP_SOUND: Record<Surface, EffectId> = { planks: 'stepPlanks', lino: 'stepLino', tile: 'stepTile', rug: 'stepRug' };
 
 interface Look { x: number; y: number; zoom: number }
 
@@ -27,6 +34,7 @@ export class WorldScene extends Phaser.Scene {
   private player!: PlayerBody;
   private lighting!: Lighting;
   private room!: RoomView;
+  private audio: AudioDirector | null = null;
   private stage!: ActorStage;
   private actor!: ActorView;
   private actorFade = 1;
@@ -48,9 +56,10 @@ export class WorldScene extends Phaser.Scene {
 
   constructor() { super('world'); }
 
-  create(assets: RoomAssets): void {
+  create(data: WorldData): void {
     try {
-      this.build(assets);
+      this.audio = data.audio;
+      this.build(data.room);
     } catch (e) {
       console.error(e);
       this.scene.pause();
@@ -80,6 +89,7 @@ export class WorldScene extends Phaser.Scene {
     this.controls.onPress('interact', () => this.interact());
     this.controls.onPress('zoomIn', () => this.zoomBy(VIEW.zoom.step));
     this.controls.onPress('zoomOut', () => this.zoomBy(1 / VIEW.zoom.step));
+    this.controls.onPress('mute', () => { const a = useSettings.getState(); a.set({ muted: !a.muted }); });
     this.controls.onPress('debug', () => this.toggleDebug());
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
       // Proportional, so trackpads and free-spinning wheels zoom gently.
@@ -88,12 +98,16 @@ export class WorldScene extends Phaser.Scene {
     const hidden = () => { if (document.hidden) useGame.getState().setPaused(true); };
     document.addEventListener('visibilitychange', hidden);
     const unsubscribe = useGame.subscribe((s, prev) => {
-      if (s.phase !== prev.phase) this.time.paused = s.phase === 'paused';
+      if (s.phase !== prev.phase) {
+        this.time.paused = s.phase === 'paused';
+        if (prev.phase !== 'loading') this.audio?.play('tick', { dry: true });
+      }
       if (s.resets !== prev.resets) this.respawn(s.time);
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.controls.destroy();
       this.stage.dispose();
+      this.audio?.dispose();
       document.removeEventListener('visibilitychange', hidden);
       unsubscribe();
     });
@@ -145,6 +159,11 @@ export class WorldScene extends Phaser.Scene {
     this.lighting.update(dt, this.seconds, this.time_, lights);
     this.moveCamera(dt);
     this.room.update(s.phase === 'paused' ? 0 : dt, this.seconds, s.phase === 'playing' && !this.look && !this.busy ? this.focus?.id ?? null : null, lights.monitor, this.cameras.main.zoom);
+    const now = useGame.getState();
+    this.audio?.update(dt, now.map, {
+      x, y, rain: this.lighting.rain, day: this.lighting.day, computerOn: lights.monitor,
+      atWindow: this.look !== null, paused: now.phase === 'paused', blackout: now.blackout,
+    });
     this.stage.render(this.cameras.main.zoom);
     // Step out of shot while looking through the window.
     this.actorFade += ((this.look ? 0 : 1) - this.actorFade) * (1 - Math.exp(-dt * 5));
@@ -156,7 +175,12 @@ export class WorldScene extends Phaser.Scene {
     const c = this.controls;
     const dir = inputToGround(Number(c.isDown('right')) - Number(c.isDown('left')), Number(c.isDown('down')) - Number(c.isDown('up')));
     if (this.look && (dir.x !== 0 || dir.y !== 0)) this.look = null;
+    const steps = this.player.steps;
     this.player.update(dt, dir, c.isDown('sprint'), this.colliders, this.bounds);
+    if (this.player.steps !== steps) {
+      const surface = surfaceAt(useGame.getState().map, this.player.x, this.player.y);
+      this.audio?.play(STEP_SOUND[surface], { gain: 0.65 + 0.55 * this.player.motion.run });
+    }
     this.advance(dt * TIME.minutesPerSecond);
 
     const { map, lights, setPrompt } = useGame.getState();
@@ -190,22 +214,27 @@ export class WorldScene extends Phaser.Scene {
     const f = this.focus;
     if (s.phase !== 'playing' || this.busy || !f) return;
     const e = f.effect;
+    const sound = (id: EffectId | undefined) => { if (id) this.audio?.play(id, { at: f }); };
     switch (e.type) {
       case 'computer':
       case 'toggleLight': {
         const on = s.toggleLight(e.type === 'computer' ? 'monitor' : e.light);
+        sound(e.type === 'computer' ? (on ? 'computerOn' : 'computerOff') : 'switch');
         if (on && f.linesOn) this.say(`${f.id}:on`, f.linesOn);
         else this.say(f.id, f.lines);
         break;
       }
       case 'sleep':
         if (this.time_ - this.wokeAt < 120) { this.say('bed:awake', ['Not tired. Just unmotivated.', 'I have only just got up. Even I have standards.']); break; }
+        sound(f.sound);
         this.blackoutFor(1300, () => { this.advance(minutesUntil(this.time_, TIME.wakeMinute)); this.wokeAt = this.time_; this.say(f.id, f.lines); });
         break;
       case 'passTime':
+        sound(f.sound);
         this.blackoutFor(450, () => { this.advance(e.minutes); this.say(f.id, f.lines); });
         break;
       case 'look': {
+        sound(f.sound);
         if (this.look) { this.look = null; break; }
         const p = project(e.x, e.y, e.h);
         this.look = { x: p.x * VIEW.ppm, y: p.y * VIEW.ppm, zoom: e.zoom };
@@ -213,6 +242,7 @@ export class WorldScene extends Phaser.Scene {
         break;
       }
       case 'none':
+        sound(f.sound);
         this.say(f.id, f.lines);
     }
   }

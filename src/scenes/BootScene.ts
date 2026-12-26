@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { Baker } from '../art/Baker';
+import { AudioDirector } from '../audio/AudioDirector';
 import { paintCity } from '../art/cityscape';
 import type { RoomAssets } from '../render/RoomView';
+import type { WorldData } from './WorldScene';
 import { useGame } from '../state/store';
 
 /** Bakes all art, then hands over to the world. */
@@ -23,16 +25,17 @@ export class BootScene extends Phaser.Scene {
     const started = performance.now();
     const baker = new Baker();
     try {
-      const room = await baker.bakeRoom(map, (p) => setLoading(0.04 + p * 0.94, p < 0.35 ? 'Subletting the apartment' : p < 0.6 ? 'Paying the electric bill' : 'Changing the bulbs'));
+      const room = await baker.bakeRoom(map, (p) => setLoading(0.04 + p * 0.82, p < 0.35 ? 'Subletting the apartment' : p < 0.6 ? 'Paying the electric bill' : 'Changing the bulbs'));
       const add = (key: string, c: HTMLCanvasElement) => sharpen(this, this.textures.addCanvas(key, c)!);
       for (const [id, c] of Object.entries(room.passes)) add(`room:${id}`, c);
       // Holds ids and packed depth: any filtering would invent false values.
       this.textures.addCanvas('room:geometry', room.geometry)!.setFilter(Phaser.Textures.FilterMode.NEAREST);
       add('city', paintCity());
       const assets: RoomAssets = { rect: room.rect, screen: room.screen, bounds: room.bounds, width: room.geometry.width, height: room.geometry.height };
+      const audio = await AudioDirector.create((p) => setLoading(0.86 + p * 0.13, 'Tuning the rain'));
       setLoading(1, 'Ready');
       console.info(`Art baked in ${Math.round(performance.now() - started)} ms`);
-      this.scene.start('world', assets);
+      this.scene.start('world', { room: assets, audio } satisfies WorldData);
     } finally {
       baker.dispose();
     }

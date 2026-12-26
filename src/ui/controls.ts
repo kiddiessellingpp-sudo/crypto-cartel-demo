@@ -4,5 +4,6 @@ export const CONTROLS: [keys: string[], label: string][] = [
   [['E'], 'Interact'],
   [['Scroll', '+', '−'], 'Zoom'],
   [['Esc'], 'Pause'],
+  [['M'], 'Mute'],
   [['F3'], 'Debug view'],
 ];

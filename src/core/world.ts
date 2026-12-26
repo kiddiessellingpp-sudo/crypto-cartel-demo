@@ -1,3 +1,4 @@
+import type { Surface } from '../audio/synth';
 import { FOOTPRINTS } from '../data/furniture';
 import type { MapDef } from '../data/types';
 import type { Bounds, Collider } from './collision';
@@ -26,4 +27,13 @@ export function buildColliders(map: MapDef): Collider[] {
 
 export function mapBounds(map: MapDef): Bounds {
   return { x0: 0, y0: 0, x1: map.width, y1: map.depth };
+}
+
+/** What is underfoot. Later floor zones lie on top of earlier ones. */
+export function surfaceAt(map: MapDef, x: number, y: number): Surface {
+  const rug = map.objects.find((o) => o.model === 'rug');
+  if (rug && Math.abs(x - rug.x) < 1.15 && Math.abs(y - rug.y) < 0.85) return 'rug';
+  let out: Surface = 'planks';
+  for (const f of map.floors) if (x >= f.x0 && x <= f.x1 && y >= f.y0 && y <= f.y1) out = f.finish;
+  return out;
 }

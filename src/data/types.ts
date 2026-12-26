@@ -1,4 +1,5 @@
 import type { ModelName } from '../art/models';
+import type { EffectId } from '../audio/synth';
 
 /** Light groups are baked separately so each can be dimmed or tinted live. */
 export type LightId = 'ceiling' | 'desk' | 'bedside' | 'kitchen' | 'monitor';
@@ -45,6 +46,8 @@ export interface InteractionDef {
   verb: string;
   verbOn?: string;
   effect: Effect;
+  /** Lights and the computer have built-in sounds. */
+  sound?: EffectId;
   lines: string[];
   linesOn?: string[];
 }

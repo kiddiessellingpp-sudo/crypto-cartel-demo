@@ -149,6 +149,73 @@ async function interactions() {
   await g.browser.close();
 }
 
+async function audio() {
+  const g = await openGame();
+  const { page, put } = g;
+  const running = () => page.evaluate(() => window.__world.audio?.context.state);
+  await page.keyboard.press('Shift');
+  await page.waitForTimeout(500);
+  check('sound starts on the first key press', (await running()) === 'running', await running());
+  await page.evaluate(() => {
+    const a = window.__world.audio, n = a.context.createAnalyser();
+    n.fftSize = 2048;
+    a.output.connect(n);
+    window.__played = [];
+    const play = a.play.bind(a);
+    a.play = (id, o) => { window.__played.push(id); play(id, o); };
+    // Loudest short-term level (dBFS) over a period.
+    window.__level = (ms) => new Promise((done) => {
+      const x = new Float32Array(n.fftSize); let top = 0, sum = 0, count = 0; const end = performance.now() + ms;
+      const f = () => { n.getFloatTimeDomainData(x); const r = x.reduce((s, v) => s + v * v, 0) / x.length; top = Math.max(top, r); sum += r; count++; if (performance.now() < end) setTimeout(f, 20); else done({ top: 10 * Math.log10(top + 1e-12), avg: 10 * Math.log10(sum / count + 1e-12) }); };
+      f();
+    });
+  });
+  const level = (ms) => page.evaluate((t) => window.__level(t), ms);
+  const played = () => page.evaluate(() => window.__played.splice(0));
+
+  await put(4.4, 2.3);
+  await page.waitForTimeout(500);
+  const quiet = await level(700);
+  check('rain and room are audible but quiet', quiet.avg > -50 && quiet.avg < -20, `${quiet.avg.toFixed(1)} dB`);
+  for (const [name, x, y, key, want] of [['boards', 2.4, 2.5, 'd', 'stepPlanks'], ['tiles', 6.6, 5.3, 'd', 'stepTile'], ['lino', 1.2, 5.0, 's', 'stepLino'], ['rug', 3.5, 2.7, 's', 'stepRug']]) {
+    await put(x, y);
+    await played();
+    const [, l] = await Promise.all([hold(page, [key], 700), level(700)]);
+    const got = await played();
+    check(`footsteps on ${name}`, got.length >= 1 && got.includes(want) && l.top > quiet.avg + 3 && l.top < -6, `${got.join(' ')}; peak ${l.top.toFixed(1)} dB`);
+  }
+  const objects = await page.evaluate(() => window.__game.getState().map.interactions.map((i) => [i.id, i.x, i.y]));
+  for (const [id] of objects) {
+    await page.waitForFunction(() => !window.__world.busy, null, { timeout: 6000 });
+    await page.evaluate((i) => { const w = window.__world; w.focus = window.__game.getState().map.interactions.find((k) => k.id === i); w.look = null; w.player.place(w.focus.x, w.focus.y, 0); }, id);
+    // Let the listener reach the new spot before making a noise.
+    await page.waitForTimeout(150);
+    await played();
+    const [l] = await Promise.all([level(350), page.evaluate(() => window.__world.interact())]);
+    const got = await played();
+    check(`sound: ${id}`, got.length > 0 && l.top > quiet.avg + 1 && l.top < -6, `${got.join(' ')}; ${l.top.toFixed(1)} dB`);
+  }
+  await page.waitForFunction(() => !window.__world.busy);
+  await page.keyboard.press('m');
+  await page.waitForTimeout(400);
+  const muted = await level(200);
+  check('M mutes everything', muted.top < -70, `${muted.top.toFixed(1)} dB`);
+  await page.keyboard.press('m');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await g.shot('pause');
+  await page.getByLabel('Ambience').fill('10');
+  await page.waitForTimeout(500);
+  const low = await level(500);
+  check('ambience slider works', low.avg < quiet.avg - 12, `${low.avg.toFixed(1)} dB`);
+  await page.reload();
+  await page.waitForFunction(() => window.__game?.getState().phase === 'playing', null, { timeout: 45000 });
+  await page.keyboard.press('Escape');
+  check('sound settings are remembered', (await page.getByLabel('Ambience').inputValue()) === '10');
+  check('no console errors (audio)', g.problems.length === 0, g.problems.join(' | '));
+  await g.browser.close();
+}
+
 async function performanceCheck() {
   const g = await openGame({ width: 1920, height: 1080 });
   const { page, put } = g;
@@ -186,7 +253,7 @@ async function performanceCheck() {
   await g.browser.close();
 }
 
-const suites = { movement, interactions, performance: performanceCheck };
+const suites = { movement, interactions, audio, performance: performanceCheck };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(suites);
 // Behaviour suites run together; frame timing runs alone so it stays honest.
 await Promise.all(names.filter((n) => n !== 'performance').map((n) => suites[n]()));

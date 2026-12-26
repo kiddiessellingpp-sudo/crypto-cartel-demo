@@ -1,7 +1,7 @@
 /** Action -> physical key codes. A rebinding screen only has to edit this map. */
 export type Action =
   | 'up' | 'down' | 'left' | 'right'
-  | 'sprint' | 'interact' | 'pause' | 'zoomIn' | 'zoomOut' | 'debug';
+  | 'sprint' | 'interact' | 'pause' | 'zoomIn' | 'zoomOut' | 'mute' | 'debug';
 
 export const DEFAULT_KEYBINDINGS: Record<Action, readonly string[]> = {
   up: ['KeyW', 'ArrowUp'],
@@ -13,5 +13,6 @@ export const DEFAULT_KEYBINDINGS: Record<Action, readonly string[]> = {
   pause: ['Escape'],
   zoomIn: ['Equal', 'NumpadAdd'],
   zoomOut: ['Minus', 'NumpadSubtract'],
+  mute: ['KeyM'],
   debug: ['F3'],
 };

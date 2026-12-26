@@ -140,3 +140,17 @@ describe('player motion', () => {
     for (let i = 0; i < 60; i++) { p.update(1 / 60, d, false, [], bounds); expect(p.facing).toBeGreaterThan(2.9); }
   });
 });
+
+describe('footfalls', () => {
+  it('lands two feet per stride, and none while standing', () => {
+    const p = new PlayerBody({ x: 5, y: 50, facing: 0 });
+    const b = { x0: 0, y0: 0, x1: 100, y1: 100 };
+    const start = p.x;
+    for (let i = 0; i < 600; i++) p.update(1 / 60, { x: 1, y: 0 }, false, [], b);
+    expect(Math.abs(p.steps - ((p.x - start) / PLAYER.walkStride) * 2)).toBeLessThan(2.5);
+    for (let i = 0; i < 60; i++) p.update(1 / 60, { x: 0, y: 0 }, false, [], b);
+    const rest = p.steps;
+    for (let i = 0; i < 300; i++) p.update(1 / 60, { x: 0, y: 0 }, false, [], b);
+    expect(p.steps).toBe(rest);
+  });
+});

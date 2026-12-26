@@ -103,33 +103,33 @@ export const APARTMENT: MapDef = {
     },
     {
       id: 'bed', x: 1.45, y: 1.7, radius: 0.85, name: 'Bed', verb: 'Sleep until 07:00',
-      effect: { type: 'sleep' },
+      effect: { type: 'sleep' }, sound: 'bed',
       lines: ['Slept like a baby. Woke up every two hours and cried.', 'Dreamed of a bank that returned my calls.', 'Rested. The debt kept its own hours.'],
     },
     {
       id: 'window', x: 3.75, y: 0.45, radius: 0.85, name: 'Window', verb: 'Look outside',
       verbOn: 'Step back',
-      effect: { type: 'look', x: 3.75, y: 0, h: 1.5, zoom: 2.5 },
+      effect: { type: 'look', x: 3.75, y: 0, h: 1.5, zoom: 2.5 }, sound: 'curtain',
       lines: ['Forty thousand windows. Somebody up there owns a chair that matches.', 'One day I will look down on this street. Further down than the fourth floor.', 'The laundromat sign downstairs still says OPEN. The laundromat has not been, for years.'],
     },
     {
       id: 'door', x: 0.4, y: 3.3, radius: 0.72, name: 'Front door', verb: 'Check the peephole',
-      effect: { type: 'none' },
+      effect: { type: 'none' }, sound: 'door',
       lines: ['The landlord slid a note under it. It just says "Hello." That is worse.', 'Nobody. Which is the best kind of visitor.', 'No reason to go out until I can afford to come back.'],
     },
     {
       id: 'corkboard', x: 6.95, y: 1.0, radius: 0.62, name: 'Business plan', verb: 'Review',
-      effect: { type: 'none' },
+      effect: { type: 'none' }, sound: 'paper',
       lines: ['Step 1: coin. Step 2: a question mark. Step 3: yacht.', 'The red string connects everything. That is all string does.', 'Legal counsel: my cousin. Specialty: boats.'],
     },
     {
       id: 'fridge', x: 0.95, y: 4.5, radius: 0.72, name: 'Fridge', verb: 'Open',
-      effect: { type: 'none' },
+      effect: { type: 'none' }, sound: 'fridge',
       lines: ['Mustard. One egg. The egg has seniority.', 'The light works. That is most of the nutrition in here.', 'Expired in March. So did my last startup.'],
     },
     {
       id: 'coffee', x: 0.9, y: 5.22, radius: 0.6, name: 'Kettle', verb: 'Make coffee',
-      effect: { type: 'passTime', minutes: 10 },
+      effect: { type: 'passTime', minutes: 10 }, sound: 'coffee',
       lines: ['Instant. Like the regret.', 'Tastes like a burnt spreadsheet. Perfect.', 'Breakfast, lunch and quarterly strategy.'],
     },
     {
@@ -138,7 +138,7 @@ export const APARTMENT: MapDef = {
     },
     {
       id: 'mirror', x: 7.6, y: 5.0, radius: 0.72, name: 'Washbasin', verb: 'Wash face',
-      effect: { type: 'passTime', minutes: 5 },
+      effect: { type: 'passTime', minutes: 5 }, sound: 'tap',
       lines: ['Founder. Visionary. Owner of one towel.', 'You look trustworthy. Remember this face. It is an asset.', 'Cold water only. It builds character, says the landlord.'],
     },
   ],

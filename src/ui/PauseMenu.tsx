@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../state/store';
 import { CONTROLS } from './controls';
+import { SoundControls } from './SoundControls';
 
 export function PauseMenu() {
   const setPaused = useGame((s) => s.setPaused);
@@ -18,6 +19,7 @@ export function PauseMenu() {
             ? <button className="danger" onClick={resetWorld}>Restart: click again to confirm</button>
             : <button onClick={() => setConfirming(true)}>Restart evening</button>}
         </nav>
+        <SoundControls />
         <dl>
           {CONTROLS.map(([keys, label]) => (
             <div key={label}><dt>{label}</dt><dd>{keys.map((k) => <kbd key={k}>{k}</kbd>)}</dd></div>

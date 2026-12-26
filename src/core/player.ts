@@ -32,6 +32,8 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export class PlayerBody {
   x: number;
   y: number;
+  /** Footfalls so far; increases as each foot lands. */
+  steps = 0;
   readonly motion: Motion = { time: 0, phase: 0, walk: 0, run: 0, lean: 0, turn: 0, look: 0 };
   private readonly velX = new Spring(0);
   private readonly velY = new Spring(0);
@@ -105,7 +107,11 @@ export class PlayerBody {
     m.walk = ramp(0.05, 1.5, speed);
     m.run = ramp(2.3, 3.6, speed);
     const stride = PLAYER.walkStride * (0.45 + 0.55 * m.walk);
-    m.phase = (m.phase + travelled / (stride + (PLAYER.runStride - stride) * m.run)) % 1;
+    const next = m.phase + travelled / (stride + (PLAYER.runStride - stride) * m.run);
+    // Each foot lands just after its furthest reach, half a cycle apart.
+    const landed = (p: number) => Math.floor((p - 0.3) * 2);
+    if (landed(next) !== landed(m.phase) && m.walk > 0.25) this.steps++;
+    m.phase = next % 1;
     const accel = (this.speed - Math.hypot(ox, oy)) / dt;
     m.lean = this.lean.update(Math.max(-1, Math.min(1, accel / 24)), 0.14, dt);
     m.turn = this.bank.update(Math.max(-9, Math.min(9, this.angle.velocity)), 0.12, dt);
